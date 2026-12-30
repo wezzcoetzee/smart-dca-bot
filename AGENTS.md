@@ -19,12 +19,6 @@ This document defines agent responsibilities and the context each agent must rea
 - `lib/key-expiry.ts` — 180-day API key expiry warning
 - `lib/app-config.ts` — `AppConfiguration` read/write
 
-**Read before working**:
-- `docs/design-docs/multiplier-strategy.md` — multiplier priority rules, indicator types, trigger conditions
-- `ARCHITECTURE.md` — execution flow, module-mock testing seam
-- `docs/RELIABILITY.md` — retry logic, `TransactionSentError` semantics, double-spend guard
-- `docs/SECURITY.md` — API private key encryption, `DB_ENCRYPTION_KEY` handling, log redaction
-
 ---
 
 ## Frontend Agent
@@ -37,11 +31,6 @@ This document defines agent responsibilities and the context each agent must rea
 - `app/` — all pages and API routes
 - `components/` — shared UI components
 - `hooks/` — React hooks
-
-**Read before working**:
-- `docs/DESIGN.md` — color tokens, typography, component specs (pure black backgrounds, white text, red/green for price movement only)
-- `docs/FRONTEND.md` — stack, directory layout, data-fetching and component conventions
-- `ARCHITECTURE.md` — API route inventory, data models
 
 ---
 
@@ -56,10 +45,6 @@ This document defines agent responsibilities and the context each agent must rea
 - `run-tests.sh`
 
 **Read before working**:
-- `ARCHITECTURE.md` — module-mock testing seam, dual DCA tracking
-- `docs/design-docs/multiplier-strategy.md` — multiplier priority rules and all trigger conditions (needed for strategy test cases)
-- `docs/QUALITY_SCORE.md` — test conventions (`mock.module()`, `mock.restore()`, env save/restore)
-- `docs/RELIABILITY.md` — retry behavior and `TransactionSentError` semantics to verify correct test coverage
 - `lib/logger.ts` — `TEST_MODE` flag and `getLogBuffer()` / `clearLogBuffer()` utilities
 
 ---
@@ -75,11 +60,6 @@ This document defines agent responsibilities and the context each agent must rea
 - `scripts/cron.ts`
 - `prisma/` — schema and migrations
 - `.github/` — CI workflows (`pr-checks.yml`), CODEOWNERS, Dependabot
-
-**Read before working**:
-- `ARCHITECTURE.md` — two-container deployment model, port assignments, health check endpoints
-- `docs/SECURITY.md` — non-root user requirement, `DB_ENCRYPTION_KEY` ENV-only constraint, `CRON_SECRET` auth
-- `docs/RELIABILITY.md` — health check configuration, metrics endpoint
 
 ---
 

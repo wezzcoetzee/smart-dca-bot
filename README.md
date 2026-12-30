@@ -19,7 +19,7 @@ The bot also keeps a record of what the value would be if it had just obught the
 ## Features
 
 - Automated DCA purchases on customizable schedules
-- Priority-based multiplier strategy (see [docs/design-docs/multiplier-strategy.md](./docs/design-docs/multiplier-strategy.md))
+- Priority-based multiplier strategy
 - Hyperliquid spot buys with retry logic and a double-spend guard
 - Portfolio tracking with ROI calculations comparing programmatic vs fixed DCA
 - Discord notifications with trade summaries
@@ -37,11 +37,7 @@ The bot also keeps a record of what the value would be if it had just obught the
 
 ## Trading Logic
 
-The bot uses a multiplier-based strategy that adjusts purchase amounts based on market conditions. See [docs/design-docs/multiplier-strategy.md](./docs/design-docs/multiplier-strategy.md) for detailed documentation on:
-
-- How multipliers work based on market indicators
-- Indicator rankings and importance (priority-based evaluation)
-- Configuration and data sources
+The bot uses a multiplier-based strategy that adjusts purchase amounts based on market conditions. The calculation lives in `lib/strategy.ts`.
 
 ## Architecture
 
