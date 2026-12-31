@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Base image with Bun
-FROM oven/bun:1.3.12 AS base
+FROM oven/bun:1.5.0 AS base
 WORKDIR /app
 
 # Install dependencies
