@@ -54,7 +54,9 @@ lib/                          # Core business logic modules
 ├── configuration-staleness.ts  # Config update warnings
 ├── logger.ts                 # Structured logging + redaction
 ├── metrics.ts                # Prometheus metrics registry
-├── db.ts                     # Prisma client
+├── db.ts                     # Prisma 8 Postgres client
+├── enums.ts                  # Client-safe enum values typed from the Prisma contract
+├── prisma/                   # Emitted Prisma 8 contract (contract.json, contract.d.ts)
 └── utils.ts                  # Shared utilities
 
 app/
@@ -75,7 +77,11 @@ app/
 └── page.tsx                  # Dashboard
 
 prisma/
-└── schema.prisma             # Database schema (Transaction, MultiplierConfiguration, AppConfiguration)
+└── schema.prisma             # Database schema contract (Transaction, MultiplierConfiguration, AppConfiguration)
+
+migrations/
+├── app/                      # Prisma 8 migrations and refs
+└── snapshots/                # Content-addressed contract snapshots
 ```
 
 ### Design Principles
@@ -100,11 +106,8 @@ cd dca-bot
 # Install dependencies
 bun install
 
-# Generate Prisma client
-bunx prisma generate
-
-# Push schema to database
-bunx prisma db push
+# Apply Prisma 8 migrations to database
+bunx prisma db migrate
 ```
 
 ## Configuration
@@ -179,8 +182,7 @@ The app will be available at `http://localhost:3001`. The compose command automa
 
 - starts PostgreSQL with persistent local storage
 - installs Bun dependencies into a Docker volume
-- generates the Prisma client
-- pushes the Prisma schema into the local database
+- applies Prisma 8 migrations to the local database
 - starts `next dev` on port `3001`
 
 Useful debugging commands:
@@ -191,10 +193,6 @@ docker compose logs -f app
 
 # Open a shell in the app container
 docker compose exec app sh
-
-# Open Prisma Studio
-docker compose exec app bunx prisma studio -- --hostname 0.0.0.0
-# Then open http://localhost:5555
 
 # Stop containers without deleting database data
 docker compose down
@@ -219,10 +217,9 @@ If you prefer debugging the Next.js process directly on your host:
 # Start only the local database
 docker compose up -d db
 
-# Install dependencies and prepare Prisma
+# Install dependencies and migrate database
 bun install
-bunx prisma generate
-bunx prisma db push
+bunx prisma db migrate --no-advance-ref
 
 # Start the dev server
 bun run dev --hostname 0.0.0.0 --port 3001
@@ -231,14 +228,17 @@ bun run dev --hostname 0.0.0.0 --port 3001
 ### Database Commands
 
 ```bash
-# Generate Prisma client after schema changes
-bunx prisma generate
+# Re-emit contract.json and contract.d.ts after editing prisma/schema.prisma
+bunx prisma contract emit
 
-# Push schema changes to database
-bunx prisma db push
+# Plan a new migration after contract changes
+bunx prisma migration plan --name <change>
 
-# Open Prisma Studio (database GUI)
-bunx prisma studio
+# Apply pending migrations
+bunx prisma db migrate
+
+# Verify the live database matches the contract
+bunx prisma db verify
 ```
 
 ### Project Scripts
@@ -333,15 +333,30 @@ If you prefer to use your own PostgreSQL instance:
 # Install dependencies
 bun install
 
-# Generate Prisma client
-bunx prisma generate
+# Apply Prisma 8 migrations
+bunx prisma db migrate --no-advance-ref
 
-# Push schema to database
-bunx prisma db push
-
-# Start bot
+# Build and start bot
+bun run build
 bun run start
 ```
+
+### One-Time Upgrade from Prisma 7 (Existing Databases)
+
+This repository has no automated deploy workflow. When deploying Prisma 8 against an existing PostgreSQL database that was previously managed by Prisma 7, run these one-time steps with `DATABASE_URL` pointed at that database (after taking a fresh backup):
+
+```bash
+# 1. Read-only check that the existing database matches the emitted contract
+bunx prisma db verify --schema-only --strict
+
+# 2. Sign the existing database (writes only Prisma's own metadata in the `prisma` schema; leaves all app tables and rows untouched)
+bunx prisma db sign --no-advance-ref
+
+# 3. Confirm no pending migrations remain (should report no operations)
+bunx prisma db migrate --no-advance-ref
+```
+
+After this one-time signing, future deployments only need `bunx prisma db migrate --no-advance-ref`.
 
 ## Disclaimer
 

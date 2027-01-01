@@ -1,16 +1,15 @@
-import { defineConfig } from "prisma/config";
+import "dotenv/config";
+import { definePrismaConfig } from "prisma/config";
+import { defineConfig, postgres18, postgresDriver, prisma7Schema } from "@prisma/orm-postgres/config";
 
-try {
-  await import("dotenv/config");
-} catch {}
-
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-    seed: "tsx prisma/seed.ts",
-  },
-  datasource: {
-    url: process.env["DATABASE_URL"],
-  },
+export default definePrismaConfig({
+  orm: defineConfig({
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    }),
+    output: "lib/prisma",
+    db: {
+      connection: process.env["DATABASE_URL"],
+    },
+  }),
 });

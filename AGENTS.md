@@ -58,7 +58,9 @@ This document defines agent responsibilities and the context each agent must rea
 **Files owned**:
 - `Dockerfile`, `Dockerfile.cron`
 - `scripts/cron.ts`
-- `prisma/` — schema and migrations
+- `prisma/` — Prisma 8 schema contract (`schema.prisma`) and seed script (`seed.ts`)
+- `lib/prisma/` — emitted Prisma 8 contract (`contract.json`, `contract.d.ts`)
+- `migrations/` — Prisma 8 migrations and contract snapshots
 - `.github/` — CI workflows (`pr-checks.yml`), CODEOWNERS, Dependabot
 
 ---

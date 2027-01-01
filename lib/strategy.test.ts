@@ -19,8 +19,12 @@ describe("strategy", () => {
     test("returns base amount when no multipliers match", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
         },
       }));
@@ -41,8 +45,10 @@ describe("strategy", () => {
     test("returns base amount when multipliers exist but are disabled", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -53,6 +59,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -73,8 +81,10 @@ describe("strategy", () => {
     test("applies LTH_REALIZED_PRICE multiplier when current price is below threshold", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -85,6 +95,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -105,8 +117,10 @@ describe("strategy", () => {
     test("does not apply LTH_REALIZED_PRICE when current price is above threshold", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -117,6 +131,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -137,8 +153,10 @@ describe("strategy", () => {
     test("applies LTH_BUYING multiplier when value is truthy", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -149,6 +167,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -169,8 +189,10 @@ describe("strategy", () => {
     test("applies AVERAGE_REALIZED_PRICE multiplier when current price is below average", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -181,6 +203,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -201,8 +225,10 @@ describe("strategy", () => {
     test("applies MOVING_AVERAGE multiplier when current price is below moving average", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -213,6 +239,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -233,8 +261,10 @@ describe("strategy", () => {
     test("prioritizes LTH_REALIZED_PRICE over other multipliers", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -259,6 +289,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -279,8 +311,10 @@ describe("strategy", () => {
     test("falls through to LTH_BUYING when LTH_REALIZED_PRICE does not match", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -298,6 +332,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -354,14 +390,18 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+              Transaction: {
+                create: mock(() => Promise.resolve({})),
+              },
+            },
           },
-          transaction: {
-            create: mock(() => Promise.resolve({})),
-            findMany: mock(() => Promise.resolve([])),
-          },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: () => ({ returnsRow: () => ({ build: () => ({}) }) }) },
         },
       }));
 
@@ -408,7 +448,7 @@ describe("strategy", () => {
     });
 
     test("saves both PROGRAMATIC and FIXED transaction types", async () => {
-      const createCalls: { data: { amount: number; price: number; reason: string; dcaType: string } }[] = [];
+      const createCalls: { amount: number; price: number; reason: string; dcaType: string }[] = [];
 
       mock.module("./app-config", () => ({
         getAppConfig: mock(() => Promise.resolve(mockAppConfig)),
@@ -416,17 +456,21 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+              Transaction: {
+                create: mock((data: { amount: number; price: number; reason: string; dcaType: string }) => {
+                  createCalls.push(data);
+                  return Promise.resolve({});
+                }),
+              },
+            },
           },
-          transaction: {
-            create: mock((args: { data: { amount: number; price: number; reason: string; dcaType: string } }) => {
-              createCalls.push(args);
-              return Promise.resolve({});
-            }),
-            findMany: mock(() => Promise.resolve([])),
-          },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: () => ({ returnsRow: () => ({ build: () => ({}) }) }) },
         },
       }));
 
@@ -467,10 +511,10 @@ describe("strategy", () => {
       await runStrategyAsync();
 
       expect(createCalls.length).toBe(2);
-      expect(createCalls[0].data.dcaType).toBe("PROGRAMATIC");
-      expect(createCalls[0].data.amount).toBe(0.0002);
-      expect(createCalls[1].data.dcaType).toBe("FIXED");
-      expect(createCalls[1].data.reason).toBe("Normal DCA");
+      expect(createCalls[0].dcaType).toBe("PROGRAMATIC");
+      expect(createCalls[0].amount).toBe(0.0002);
+      expect(createCalls[1].dcaType).toBe("FIXED");
+      expect(createCalls[1].reason).toBe("Normal DCA");
     });
 
     test("sends notification after purchase", async () => {
@@ -482,14 +526,18 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+              Transaction: {
+                create: mock(() => Promise.resolve({})),
+              },
+            },
           },
-          transaction: {
-            create: mock(() => Promise.resolve({})),
-            findMany: mock(() => Promise.resolve([])),
-          },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: () => ({ returnsRow: () => ({ build: () => ({}) }) }) },
         },
       }));
 
@@ -570,8 +618,12 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
         },
       }));
@@ -634,8 +686,12 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
         },
       }));
@@ -695,8 +751,12 @@ describe("strategy", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
         },
       }));
@@ -743,8 +803,10 @@ describe("strategy", () => {
     test("handles invalid MOVING_AVERAGE days value", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -755,6 +817,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -775,8 +839,10 @@ describe("strategy", () => {
     test("handles zero days for MOVING_AVERAGE", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -787,6 +853,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -806,8 +874,10 @@ describe("strategy", () => {
     test("handles negative days for MOVING_AVERAGE", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -818,6 +888,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -837,8 +909,10 @@ describe("strategy", () => {
     test("handles exact price match for LTH_REALIZED_PRICE", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -849,6 +923,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -869,8 +945,10 @@ describe("strategy", () => {
     test("handles LTH_BUYING with false value", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -881,6 +959,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -901,8 +981,10 @@ describe("strategy", () => {
     test("handles multiple multipliers of same type", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -920,6 +1002,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -939,8 +1023,10 @@ describe("strategy", () => {
     test("handles very large multipliers", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -951,6 +1037,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -970,8 +1058,10 @@ describe("strategy", () => {
     test("handles fractional multipliers correctly", async () => {
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
               Promise.resolve([
                 {
                   id: 1,
@@ -982,6 +1072,8 @@ describe("strategy", () => {
                 },
               ])
             ),
+              },
+            },
           },
         },
       }));
@@ -1036,12 +1128,14 @@ describe("strategy", () => {
 
     const baseDbMock = () => ({
       default: {
-        multiplierConfiguration: { findMany: mock(() => Promise.resolve([])) },
-        transaction: {
-          create: mock(() => Promise.resolve({})),
-          findMany: mock(() => Promise.resolve([])),
+        orm: {
+          public: {
+            MultiplierConfiguration: { all: mock(() => Promise.resolve([])) },
+            Transaction: { create: mock(() => Promise.resolve({})) },
+          },
         },
-        $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+        query: mock(() => Promise.resolve([{ total: 0 }])),
+        raw: { sql: () => ({ returnsRow: () => ({ build: () => ({}) }) }) },
       },
     });
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 
 interface StaleConfiguration {
   type: MultiplierType;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppConfig } from "@/lib/app-config";
-import prisma from "@/lib/db";
+import db from "@/lib/db";
 import { getCurrentPrice } from "@/lib/hyperliquid";
 import { createLogger } from "@/lib/logger";
 import {
@@ -46,15 +46,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const { from, to } = getDateRangeForPeriod(period);
 
     const [transactions, currentPrice] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          date: {
-            gte: from,
-            lte: to,
-          },
-        },
-        orderBy: { date: "asc" },
-      }),
+      db.orm.public.Transaction
+        .where((tx) => tx.date.gte(from))
+        .where((tx) => tx.date.lte(to))
+        .orderBy((tx) => tx.date.asc())
+        .all(),
       getCurrentPrice(appConfig.hyperliquidSymbol),
     ]);
 

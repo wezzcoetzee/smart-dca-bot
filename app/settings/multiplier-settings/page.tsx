@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 import { MULTIPLIER_TYPE_LABELS } from "@/lib/configuration-staleness-constants";
 import {
   MultiplierConfig,

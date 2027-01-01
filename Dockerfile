@@ -16,9 +16,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Generate Prisma client and build Next.js
+# Build Next.js
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bunx prisma generate && bun run build
+RUN bun run build
 
 # Production image
 FROM base AS runner
@@ -37,10 +37,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && \
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Copy Prisma schema and generated client
+# Copy Prisma schema, config, emitted contract, and migrations
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/generated ./generated
+COPY --from=builder /app/lib/prisma ./lib/prisma
+COPY --from=builder /app/migrations ./migrations
 
 USER nextjs
 

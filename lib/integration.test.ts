@@ -1,17 +1,14 @@
 import { describe, test, expect, beforeEach, afterEach, mock } from "bun:test";
-import { DCAType } from "@/generated/prisma/enums";
+import { DCAType } from "@/lib/enums";
 
 interface TransactionData {
   amount: number;
   price: number;
   dcaType: DCAType;
   reason: string;
-  date: Date;
 }
 
-interface CreateParams {
-  data: TransactionData;
-}
+const mockRawSql = () => ({ returnsRow: () => ({ build: () => ({}) }) });
 
 describe("integration tests", () => {
   const originalEnv = { ...process.env };
@@ -64,27 +61,31 @@ describe("integration tests", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
-              Promise.resolve([
-                {
-                  id: 1,
-                  type: "LTH_REALIZED_PRICE",
-                  value: "60000",
-                  multiplier: 2,
-                  enabled: true,
-                },
-              ])
-            ),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
+                  Promise.resolve([
+                    {
+                      id: "1",
+                      type: "LTH_REALIZED_PRICE",
+                      value: "60000",
+                      multiplier: 2,
+                      enabled: true,
+                    },
+                  ])
+                ),
+              },
+              Transaction: {
+                create: mock((data: TransactionData) => {
+                  transactionRecords.push(data);
+                  return Promise.resolve({});
+                }),
+              },
+            },
           },
-          transaction: {
-            create: mock((params: CreateParams) => {
-              transactionRecords.push(params.data);
-              return Promise.resolve({});
-            }),
-            findMany: mock(() => Promise.resolve([])),
-          },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: mockRawSql },
         },
       }));
 
@@ -172,10 +173,15 @@ describe("integration tests", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: mockRawSql },
         },
       }));
 
@@ -255,41 +261,45 @@ describe("integration tests", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() =>
-              Promise.resolve([
-                {
-                  id: 1,
-                  type: "LTH_REALIZED_PRICE",
-                  value: "60000",
-                  multiplier: 3,
-                  enabled: true,
-                },
-                {
-                  id: 2,
-                  type: "LTH_BUYING",
-                  value: "true",
-                  multiplier: 2,
-                  enabled: true,
-                },
-                {
-                  id: 3,
-                  type: "AVERAGE_REALIZED_PRICE",
-                  value: "55000",
-                  multiplier: 1.5,
-                  enabled: true,
-                },
-              ])
-            ),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() =>
+                  Promise.resolve([
+                    {
+                      id: "1",
+                      type: "LTH_REALIZED_PRICE",
+                      value: "60000",
+                      multiplier: 3,
+                      enabled: true,
+                    },
+                    {
+                      id: "2",
+                      type: "LTH_BUYING",
+                      value: "true",
+                      multiplier: 2,
+                      enabled: true,
+                    },
+                    {
+                      id: "3",
+                      type: "AVERAGE_REALIZED_PRICE",
+                      value: "55000",
+                      multiplier: 1.5,
+                      enabled: true,
+                    },
+                  ])
+                ),
+              },
+              Transaction: {
+                create: mock((data: TransactionData) => {
+                  transactionRecords.push(data);
+                  return Promise.resolve({});
+                }),
+              },
+            },
           },
-          transaction: {
-            create: mock((params: CreateParams) => {
-              transactionRecords.push(params.data);
-              return Promise.resolve({});
-            }),
-            findMany: mock(() => Promise.resolve([])),
-          },
-          $queryRaw: mock(() => Promise.resolve([{ total: 0 }])),
+          query: mock(() => Promise.resolve([{ total: 0 }])),
+          raw: { sql: mockRawSql },
         },
       }));
 
@@ -418,8 +428,12 @@ describe("integration tests", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.reject(new Error("Database connection lost"))),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.reject(new Error("Database connection lost"))),
+              },
+            },
           },
         },
       }));
@@ -486,8 +500,12 @@ describe("integration tests", () => {
 
       mock.module("./db", () => ({
         default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
+          orm: {
+            public: {
+              MultiplierConfiguration: {
+                all: mock(() => Promise.resolve([])),
+              },
+            },
           },
         },
       }));

@@ -9,7 +9,7 @@ function mockInfra() {
     createLogger: () => noopLogger,
     log: noop, info: noop, warn: noop, error: noop, debug: noop,
   }));
-  mock.module("@/lib/db", () => ({ default: {}, prisma: {} }));
+  mock.module("@/lib/db", () => ({ default: {}, db: {} }));
 }
 
 describe("api/cron/route", () => {
