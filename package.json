@@ -78,7 +78,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "tw-animate-css": "^1.5.0",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "ignoreScripts": [
     "sharp",
