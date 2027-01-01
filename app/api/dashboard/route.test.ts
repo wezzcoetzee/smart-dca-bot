@@ -2,9 +2,9 @@ import { describe, test, expect, beforeEach, afterEach, mock } from "bun:test";
 import { NextRequest } from "next/server";
 
 interface WhereClause {
-  date?: {
-    gte?: Date;
-    lte?: Date;
+  date: {
+    gte: Date;
+    lte: Date;
   };
 }
 
@@ -14,7 +14,7 @@ interface OrderByParam {
 
 interface FindManyParams {
   where: WhereClause;
-  orderBy?: OrderByParam;
+  orderBy: OrderByParam;
 }
 
 describe("api/dashboard/route", () => {
@@ -87,7 +87,7 @@ describe("api/dashboard/route", () => {
         ),
       }));
 
-      let capturedWhereClause: WhereClause | null = null;
+      let capturedWhereClause = null as WhereClause | null;
       mock.module("@/lib/db", () => ({
         default: {
           transaction: {
@@ -107,9 +107,9 @@ describe("api/dashboard/route", () => {
       const request = new NextRequest("http://localhost:3001/api/dashboard");
       await GET(request);
 
-      expect(capturedWhereClause.date).toBeDefined();
-      expect(capturedWhereClause.date.gte).toBeDefined();
-      expect(capturedWhereClause.date.lte).toBeDefined();
+      expect(capturedWhereClause!.date).toBeDefined();
+      expect(capturedWhereClause!.date.gte).toBeDefined();
+      expect(capturedWhereClause!.date.lte).toBeDefined();
     });
 
     test("calculates cumulative BTC amounts correctly", async () => {
@@ -268,7 +268,7 @@ describe("api/dashboard/route", () => {
         ),
       }));
 
-      let orderByParam: OrderByParam | null = null;
+      let orderByParam = null as OrderByParam | null;
       mock.module("@/lib/db", () => ({
         default: {
           transaction: {
@@ -349,7 +349,7 @@ describe("api/dashboard/route", () => {
         ),
       }));
 
-      let capturedWhereClause: WhereClause | null = null;
+      let capturedWhereClause = null as WhereClause | null;
       mock.module("@/lib/db", () => ({
         default: {
           transaction: {
@@ -369,7 +369,7 @@ describe("api/dashboard/route", () => {
       const request = new NextRequest("http://localhost:3001/api/dashboard?period=1y");
       await GET(request);
 
-      const timeDiff = capturedWhereClause.date.lte.getTime() - capturedWhereClause.date.gte.getTime();
+      const timeDiff = capturedWhereClause!.date.lte.getTime() - capturedWhereClause!.date.gte.getTime();
       const daysApprox = timeDiff / (24 * 60 * 60 * 1000);
 
       expect(daysApprox).toBeGreaterThan(350);
@@ -385,7 +385,7 @@ describe("api/dashboard/route", () => {
         ),
       }));
 
-      let capturedWhereClause: WhereClause | null = null;
+      let capturedWhereClause = null as WhereClause | null;
       mock.module("@/lib/db", () => ({
         default: {
           transaction: {
@@ -405,7 +405,7 @@ describe("api/dashboard/route", () => {
       const request = new NextRequest("http://localhost:3001/api/dashboard?period=all");
       await GET(request);
 
-      expect(capturedWhereClause.date.gte.getTime()).toBe(0);
+      expect(capturedWhereClause!.date.gte.getTime()).toBe(0);
     });
 
     test("returns 500 on database error", async () => {

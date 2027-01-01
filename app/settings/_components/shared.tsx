@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -149,16 +149,18 @@ export function MultiplierConfigItem({
   const [multiplier, setMultiplier] = useState(config?.multiplier.toString() || "");
   const [multiplierEnabled, setMultiplierEnabled] = useState(config?.enabled ?? true);
 
-  useEffect(() => {
+  const configId = config?.id;
+  const [syncedConfigId, setSyncedConfigId] = useState(configId);
+
+  // Re-sync form state only when switching to a different config
+  if (configId !== syncedConfigId) {
+    setSyncedConfigId(configId);
     if (config) {
-      // Sync form state with config prop
       setMultiplierValue(config.value);
       setMultiplier(config.multiplier.toString());
       setMultiplierEnabled(config.enabled);
     }
-    // Only re-sync when config ID changes (switching between different configs)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config?.id]);
+  }
 
   const handleSave = async () => {
     const multiplierNum = parseFloat(multiplier);

@@ -20,7 +20,7 @@ const DB_CONFIG = {
 };
 
 const mockFindUniqueOrThrow = mock(() => Promise.resolve(DB_CONFIG));
-const mockUpsert = mock(() => Promise.resolve({}));
+const mockUpsert = mock<(params: UpsertParams) => Promise<object>>(() => Promise.resolve({}));
 
 mock.module("./db", () => ({
   default: {
@@ -70,7 +70,7 @@ describe("app-config", () => {
   describe("updateAppConfig", () => {
     test("creates new config when none exists", async () => {
       // #given
-      let capturedData: UpsertParams | null = null;
+      let capturedData = null as UpsertParams | null;
       mockUpsert.mockImplementationOnce((params: UpsertParams) => {
         capturedData = params;
         return Promise.resolve({});
@@ -90,7 +90,7 @@ describe("app-config", () => {
 
     test("updates existing config", async () => {
       // #given
-      let capturedData: UpsertParams | null = null;
+      let capturedData = null as UpsertParams | null;
       mockUpsert.mockImplementationOnce((params: UpsertParams) => {
         capturedData = params;
         return Promise.resolve({});
@@ -109,7 +109,7 @@ describe("app-config", () => {
 
     test("only updates provided fields", async () => {
       // #given
-      let capturedData: UpsertParams | null = null;
+      let capturedData = null as UpsertParams | null;
       mockUpsert.mockImplementationOnce((params: UpsertParams) => {
         capturedData = params;
         return Promise.resolve({});
@@ -128,7 +128,7 @@ describe("app-config", () => {
 
     test("spreads config into create block", async () => {
       // #given
-      let capturedData: UpsertParams | null = null;
+      let capturedData = null as UpsertParams | null;
       mockUpsert.mockImplementationOnce((params: UpsertParams) => {
         capturedData = params;
         return Promise.resolve({});
