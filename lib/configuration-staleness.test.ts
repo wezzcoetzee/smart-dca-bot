@@ -3,8 +3,8 @@ import { MultiplierType } from "@/generated/prisma/enums";
 
 interface FindManyParams {
   where: {
-    enabled?: boolean;
-    type?: { not: MultiplierType };
+    enabled: boolean;
+    type: { not: MultiplierType };
   };
 }
 
@@ -170,7 +170,7 @@ describe("configuration-staleness", () => {
 
     test("excludes MOVING_AVERAGE type from staleness check", async () => {
       // #given
-      let queryParams: FindManyParams | null = null;
+      let queryParams = null as FindManyParams | null;
 
       mock.module("./db", () => ({
         default: {
@@ -191,12 +191,12 @@ describe("configuration-staleness", () => {
       await checkConfigurationStalenessAsync();
 
       // #then
-      expect(queryParams.where.type.not).toBe(MultiplierType.MOVING_AVERAGE);
+      expect(queryParams!.where.type.not).toBe(MultiplierType.MOVING_AVERAGE);
     });
 
     test("only checks enabled configurations", async () => {
       // #given
-      let queryParams: FindManyParams | null = null;
+      let queryParams = null as FindManyParams | null;
 
       mock.module("./db", () => ({
         default: {
@@ -217,7 +217,7 @@ describe("configuration-staleness", () => {
       await checkConfigurationStalenessAsync();
 
       // #then
-      expect(queryParams.where.enabled).toBe(true);
+      expect(queryParams!.where.enabled).toBe(true);
     });
 
     test("handles multiple stale configs with mixed severity", async () => {

@@ -55,7 +55,7 @@ export function useHyperliquidPrices(): UseHyperliquidPricesReturn {
         return () => {
             isMounted = false;
             void subscription?.unsubscribe().catch(() => {});
-            void transport.close().catch(() => {});
+            transport.close();
         };
     }, []);
 

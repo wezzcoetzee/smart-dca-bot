@@ -7,7 +7,7 @@ interface OrderByParam {
 }
 
 interface FindManyParams {
-  orderBy?: OrderByParam;
+  orderBy: OrderByParam;
 }
 
 interface MultiplierConfigData {
@@ -69,7 +69,7 @@ describe("api/multiplier-configuration/route", () => {
     });
 
     test("orders results by type ascending", async () => {
-      let orderByParam: OrderByParam | null = null;
+      let orderByParam = null as OrderByParam | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -159,7 +159,7 @@ describe("api/multiplier-configuration/route", () => {
     });
 
     test("creates new configuration when not exists", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -189,8 +189,8 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.create.type).toBe(MultiplierType.LTH_BUYING);
-      expect(upsertParams.create.enabled).toBe(true);
+      expect(upsertParams!.create.type).toBe(MultiplierType.LTH_BUYING);
+      expect(upsertParams!.create.enabled).toBe(true);
     });
 
     test("returns 400 when type is missing", async () => {
@@ -276,7 +276,7 @@ describe("api/multiplier-configuration/route", () => {
     });
 
     test("updates enabled field when provided", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -301,11 +301,11 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.update.enabled).toBe(false);
+      expect(upsertParams!.update.enabled).toBe(false);
     });
 
     test("does not update enabled field when not provided", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -329,11 +329,11 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.update.enabled).toBeUndefined();
+      expect(upsertParams!.update.enabled).toBeUndefined();
     });
 
     test("sets enabled to true by default on create", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -357,11 +357,11 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.create.enabled).toBe(true);
+      expect(upsertParams!.create.enabled).toBe(true);
     });
 
     test("respects enabled=false on create", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -386,11 +386,11 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.create.enabled).toBe(false);
+      expect(upsertParams!.create.enabled).toBe(false);
     });
 
     test("uses type as unique identifier", async () => {
-      let upsertParams: UpsertParams | null = null;
+      let upsertParams = null as UpsertParams | null;
 
       mock.module("@/lib/db", () => ({
         default: {
@@ -414,7 +414,7 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams.where.type).toBe(MultiplierType.MOVING_AVERAGE);
+      expect(upsertParams!.where.type).toBe(MultiplierType.MOVING_AVERAGE);
     });
 
     test("returns 500 on database error", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PriceTicker } from "./price-ticker";
 
 interface LivePriceDisplayProps {
@@ -22,35 +22,26 @@ export function LivePriceDisplay({
   percentageDifference,
   ticker = "BTC",
 }: LivePriceDisplayProps) {
-  const [prevPrice, setPrevPrice] = useState<number>(0);
-  const [direction, setDirection] = useState<FlashDirection>(null);
-  const isFirstRender = useRef(true);
+  const [prevPrice, setPrevPrice] = useState<number | undefined>(undefined);
+
+  if (prevPrice === undefined && price !== undefined) {
+    setPrevPrice(price);
+  }
+
+  const direction: FlashDirection =
+    price === undefined || prevPrice === undefined || price === prevPrice
+      ? null
+      : price > prevPrice
+        ? "up"
+        : "down";
 
   useEffect(() => {
-    if (price === undefined) return;
+    if (direction === null) return;
 
-    if (isFirstRender.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPrevPrice(price);
-      isFirstRender.current = false;
-      return;
-    }
-
-    if (price === prevPrice) return;
-
-    if (price > prevPrice) {
-      setDirection("up");
-    } else {
-      setDirection("down");
-    }
-
-    const timer = setTimeout(() => {
-      setPrevPrice(price);
-      setDirection(null);
-    }, 300);
+    const timer = setTimeout(() => setPrevPrice(price), 300);
 
     return () => clearTimeout(timer);
-  }, [price, prevPrice]);
+  }, [price, direction]);
 
   const displayPrice = price ?? 0;
   const programaticValue = programaticBtcAmount * displayPrice;
@@ -74,7 +65,7 @@ export function LivePriceDisplay({
       <div className="text-5xl md:text-7xl font-light tracking-tight tabular-nums mb-4">
         <PriceTicker
           price={displayPrice}
-          prevPrice={prevPrice}
+          prevPrice={prevPrice ?? 0}
           direction={direction}
         />
       </div>
