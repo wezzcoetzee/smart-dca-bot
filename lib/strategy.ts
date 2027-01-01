@@ -1,7 +1,7 @@
-import { DCAType } from "@/generated/prisma/enums";
+import { DCAType } from "./enums";
 import { getAppConfig, type AppConfig } from "./app-config";
 import { checkConfigurationStalenessAsync, StalenessResult } from "./configuration-staleness";
-import prisma from "./db";
+import db from "./db";
 import { decrypt } from "./encryption";
 import { getCurrentPrice, getHistoricalPrices, calculateSMA } from "./hyperliquid";
 import { HyperliquidBot, TransactionSentError, InsufficientBalanceError, TARGET_TOKEN_DISPLAY, type SpotBalances } from "./hyperliquid-bot";
@@ -214,24 +214,26 @@ async function executeBuyWithRetry(
 }
 
 async function saveTransactionAsync(amountOfTokensBought: number, price: number, reason: string, dcaType: DCAType): Promise<void> {
-    await prisma.transaction.create({
-        data: {
-            amount: amountOfTokensBought,
-            price: price,
-            reason: reason,
-            dcaType: dcaType,
-        },
+    await db.orm.public.Transaction.create({
+        amount: amountOfTokensBought,
+        price: price,
+        reason: reason,
+        dcaType: dcaType,
     });
 
     logger.debug(`Saved ${dcaType} transaction: ${amountOfTokensBought.toFixed(8)} tokens @ $${price.toLocaleString()} (${reason})`);
 }
 
 async function getTotalUsdcSpentAsync(): Promise<number> {
-    const rows = await prisma.$queryRaw<{ total: number | null }[]>`
-        SELECT COALESCE(SUM(amount * price), 0)::float8 AS total
-        FROM transactions
-        WHERE dca_type = 'PROGRAMATIC'
-    `;
+    const rows = await db.query(
+        db.raw.sql`
+            SELECT COALESCE(SUM(amount * price), 0)::float8 AS total
+            FROM transactions
+            WHERE dca_type = 'PROGRAMATIC'
+        `
+            .returnsRow({ total: "pg/float8@1" })
+            .build(),
+    );
     return rows[0]?.total ?? 0;
 }
 
@@ -300,7 +302,7 @@ ${timestamp}`;
 }
 
 export async function determineAmountToBuyAsync(baseAmountToPurchase: number, btcPrice: number, hyperliquidSymbol: string): Promise<{ amount: number, reason: string }> {
-    const allMultipliers = await prisma.multiplierConfiguration.findMany();
+    const allMultipliers = await db.orm.public.MultiplierConfiguration.all();
     const multipliers = allMultipliers.filter(m => m.enabled);
     logger.info(`Evaluating ${multipliers.length}/${allMultipliers.length} enabled multiplier conditions`);
 

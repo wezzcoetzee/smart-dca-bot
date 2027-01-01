@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import prisma from "@/lib/db";
+import db from "@/lib/db";
 import { createLogger } from "@/lib/logger";
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 
 const logger = createLogger({ symbol: "config" });
 
@@ -38,9 +38,9 @@ const updateSchema = z.object({
 
 export async function GET(): Promise<NextResponse> {
   try {
-    const configs = await prisma.multiplierConfiguration.findMany({
-      orderBy: { type: "asc" },
-    });
+    const configs = await db.orm.public.MultiplierConfiguration
+      .orderBy((m) => m.type.asc())
+      .all();
     return NextResponse.json(configs);
   } catch (error) {
     logger.error("Failed to fetch multiplier configurations", error instanceof Error ? error : new Error(String(error)));
@@ -56,8 +56,8 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
     const json = await request.json();
     const body = updateSchema.parse(json);
 
-    const updated = await prisma.multiplierConfiguration.upsert({
-      where: { type: body.type },
+    const updated = await db.orm.public.MultiplierConfiguration.upsert({
+      conflictOn: ["type"],
       update: {
         value: body.value,
         multiplier: body.multiplier,

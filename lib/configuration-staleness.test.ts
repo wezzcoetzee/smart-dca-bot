@@ -1,11 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach, mock } from "bun:test";
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 
-interface FindManyParams {
-  where: {
-    enabled: boolean;
-    type: { not: MultiplierType };
-  };
+interface CapturedFilter {
+  enabled?: boolean;
+  excludedType?: MultiplierType;
 }
 
 const DEFAULT_APP_CONFIG = {
@@ -24,6 +22,45 @@ const DEFAULT_APP_CONFIG = {
   updatedAt: new Date(),
 };
 
+function createDbMock(
+  appConfig: typeof DEFAULT_APP_CONFIG,
+  configs: Array<{ type: MultiplierType; updatedAt: Date }>,
+  captured?: CapturedFilter
+) {
+  const collection = {
+    where: mock((arg: unknown) => {
+      if (typeof arg === "function") {
+        (arg as (m: { type: { neq: (v: MultiplierType) => unknown } }) => unknown)({
+          type: {
+            neq: (v: MultiplierType) => {
+              if (captured) captured.excludedType = v;
+              return {};
+            },
+          },
+        });
+      } else if (arg && typeof arg === "object" && "enabled" in arg) {
+        if (captured) captured.enabled = (arg as { enabled: boolean }).enabled;
+      }
+      return collection;
+    }),
+    select: mock(() => collection),
+    all: mock(() => Promise.resolve(configs)),
+  };
+
+  return {
+    default: {
+      orm: {
+        public: {
+          AppConfiguration: {
+            firstOrThrow: mock(() => Promise.resolve(appConfig)),
+          },
+          MultiplierConfiguration: collection,
+        },
+      },
+    },
+  };
+}
+
 describe("configuration-staleness", () => {
   const originalEnv = { ...process.env };
   const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -39,65 +76,37 @@ describe("configuration-staleness", () => {
 
   describe("checkConfigurationStalenessAsync", () => {
     test("returns none when no configs are stale", async () => {
-      // #given
       const now = new Date();
       const recentUpdate = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_REALIZED_PRICE,
-          updatedAt: recentUpdate,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 },
+          [{ type: MultiplierType.LTH_REALIZED_PRICE, updatedAt: recentUpdate }]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.alertLevel).toBe("none");
       expect(result.staleConfigs).toEqual([]);
     });
 
     test("returns warning when config is stale but not critical", async () => {
-      // #given
       const now = new Date();
       const staleUpdate = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_REALIZED_PRICE,
-          updatedAt: staleUpdate,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 3 },
+          [{ type: MultiplierType.LTH_REALIZED_PRICE, updatedAt: staleUpdate }]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 3 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.alertLevel).toBe("warning");
       expect(result.staleConfigs.length).toBe(1);
       expect(result.staleConfigs[0].type).toBe(MultiplierType.LTH_REALIZED_PRICE);
@@ -105,222 +114,132 @@ describe("configuration-staleness", () => {
     });
 
     test("returns danger when config exceeds danger threshold", async () => {
-      // #given
       const now = new Date();
       const criticalUpdate = new Date(now.getTime() - 22 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.AVERAGE_REALIZED_PRICE,
-          updatedAt: criticalUpdate,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 },
+          [{ type: MultiplierType.AVERAGE_REALIZED_PRICE, updatedAt: criticalUpdate }]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.alertLevel).toBe("danger");
       expect(result.staleConfigs.length).toBe(1);
       expect(result.staleConfigs[0].weeksStale).toBe(3);
     });
 
     test("calculates weeks stale correctly", async () => {
-      // #given
       const now = new Date();
       const twoWeeksAgo = new Date(now.getTime() - 2 * MS_PER_WEEK);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_BUYING,
-          updatedAt: twoWeeksAgo,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 4 },
+          [{ type: MultiplierType.LTH_BUYING, updatedAt: twoWeeksAgo }]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 4 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.staleConfigs[0].weeksStale).toBe(2);
     });
 
     test("excludes MOVING_AVERAGE type from staleness check", async () => {
-      // #given
-      let queryParams = null as FindManyParams | null;
+      const captured: CapturedFilter = {};
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock((params: FindManyParams) => {
-              queryParams = params;
-              return Promise.resolve([]);
-            }),
-          },
-        },
-      }));
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 },
+          [],
+          captured
+        )
+      );
 
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       await checkConfigurationStalenessAsync();
 
-      // #then
-      expect(queryParams!.where.type.not).toBe(MultiplierType.MOVING_AVERAGE);
+      expect(captured.excludedType).toBe(MultiplierType.MOVING_AVERAGE);
     });
 
     test("only checks enabled configurations", async () => {
-      // #given
-      let queryParams = null as FindManyParams | null;
+      const captured: CapturedFilter = {};
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock((params: FindManyParams) => {
-              queryParams = params;
-              return Promise.resolve([]);
-            }),
-          },
-        },
-      }));
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 },
+          [],
+          captured
+        )
+      );
 
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       await checkConfigurationStalenessAsync();
 
-      // #then
-      expect(queryParams!.where.enabled).toBe(true);
+      expect(captured.enabled).toBe(true);
     });
 
     test("handles multiple stale configs with mixed severity", async () => {
-      // #given
       const now = new Date();
       const warningStale = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
       const dangerStale = new Date(now.getTime() - 20 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_REALIZED_PRICE,
-          updatedAt: warningStale,
-        },
-        {
-          type: MultiplierType.AVERAGE_REALIZED_PRICE,
-          updatedAt: dangerStale,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 },
+          [
+            { type: MultiplierType.LTH_REALIZED_PRICE, updatedAt: warningStale },
+            { type: MultiplierType.AVERAGE_REALIZED_PRICE, updatedAt: dangerStale },
+          ]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 2 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.alertLevel).toBe("danger");
       expect(result.staleConfigs.length).toBe(2);
     });
 
     test("includes correct labels for each config type", async () => {
-      // #given
       const now = new Date();
       const stale = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_REALIZED_PRICE,
-          updatedAt: stale,
-        },
-        {
-          type: MultiplierType.LTH_BUYING,
-          updatedAt: stale,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 3 },
+          [
+            { type: MultiplierType.LTH_REALIZED_PRICE, updatedAt: stale },
+            { type: MultiplierType.LTH_BUYING, updatedAt: stale },
+          ]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 1, configDangerWeeks: 3 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.staleConfigs[0].label).toBe("LTH Realized Price");
       expect(result.staleConfigs[1].label).toBe("LTH Buying");
     });
 
     test("uses custom warning and danger thresholds from app config", async () => {
-      // #given
       const now = new Date();
       const updateTime = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
 
-      const mockConfigs = [
-        {
-          type: MultiplierType.LTH_REALIZED_PRICE,
-          updatedAt: updateTime,
-        },
-      ];
+      mock.module("./db", () =>
+        createDbMock(
+          { ...DEFAULT_APP_CONFIG, configWarningWeeks: 3, configDangerWeeks: 5 },
+          [{ type: MultiplierType.LTH_REALIZED_PRICE, updatedAt: updateTime }]
+        )
+      );
 
-      mock.module("./db", () => ({
-        default: {
-          appConfiguration: {
-            findUniqueOrThrow: mock(() => Promise.resolve({ ...DEFAULT_APP_CONFIG, configWarningWeeks: 3, configDangerWeeks: 5 })),
-          },
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
-
-      // #when
       const { checkConfigurationStalenessAsync } = await import("./configuration-staleness");
       const result = await checkConfigurationStalenessAsync();
 
-      // #then
       expect(result.alertLevel).toBe("none");
       expect(result.staleConfigs).toEqual([]);
     });

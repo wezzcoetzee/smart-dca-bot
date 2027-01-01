@@ -1,5 +1,5 @@
-import prisma from "@/lib/db";
-import { MultiplierType } from "@/generated/prisma/enums";
+import db from "@/lib/db";
+import { MultiplierType } from "@/lib/enums";
 import { getAppConfig, type AppConfig } from "./app-config";
 import {
   MULTIPLIER_TYPE_LABELS,
@@ -25,16 +25,11 @@ export async function checkConfigurationStalenessAsync(appConfig?: AppConfig): P
   const warningWeeks = config.configWarningWeeks;
   const dangerWeeks = config.configDangerWeeks;
 
-  const configs = await prisma.multiplierConfiguration.findMany({
-    where: {
-      type: { not: MultiplierType.MOVING_AVERAGE },
-      enabled: true,
-    },
-    select: {
-      type: true,
-      updatedAt: true,
-    },
-  });
+  const configs = await db.orm.public.MultiplierConfiguration
+    .where({ enabled: true })
+    .where((m) => m.type.neq(MultiplierType.MOVING_AVERAGE))
+    .select("type", "updatedAt")
+    .all();
 
   const now = Date.now();
   const staleConfigs: StaleConfig[] = [];

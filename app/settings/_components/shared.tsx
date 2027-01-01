@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { AlertTriangle, CircleOff, Eye, EyeOff } from "lucide-react";
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 import { formatLongDateUTC } from "@/lib/date";
 import { MULTIPLIER_TYPE_LABELS, getStalenessLevel } from "@/lib/configuration-staleness-constants";
 

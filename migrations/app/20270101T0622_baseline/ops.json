@@ -1,0 +1,455 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.DCAType",
+    "label": "Create enum type \"DCAType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DCAType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DCAType\"",
+        "sql": "CREATE TYPE \"public\".\"DCAType\" AS ENUM ('FIXED', 'PROGRAMATIC')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MultiplierType",
+    "label": "Create enum type \"MultiplierType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MultiplierType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MultiplierType\"",
+        "sql": "CREATE TYPE \"public\".\"MultiplierType\" AS ENUM ('MOVING_AVERAGE', 'LTH_REALIZED_PRICE', 'AVERAGE_REALIZED_PRICE', 'LTH_BUYING')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.app_configuration",
+    "label": "Create table \"app_configuration\"",
+    "summary": "Creates table \"app_configuration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "app_configuration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"app_configuration\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"app_configuration\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"app_configuration\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"app_configuration\"",
+        "sql": "CREATE TABLE \"public\".\"app_configuration\" (\n  \"base_amount_to_purchase\" float8 DEFAULT 5 NOT NULL,\n  \"config_danger_weeks\" int4 DEFAULT 2 NOT NULL,\n  \"config_warning_weeks\" int4 DEFAULT 1 NOT NULL,\n  \"cron_secret\" text DEFAULT '' NOT NULL,\n  \"discord_enabled\" bool DEFAULT true NOT NULL,\n  \"discord_webhook_url\" text DEFAULT '' NOT NULL,\n  \"hyperliquid_key_created_date\" timestamp(3),\n  \"hyperliquid_private_key\" text DEFAULT '' NOT NULL,\n  \"hyperliquid_symbol\" text DEFAULT 'BTC' NOT NULL,\n  \"hyperliquid_wallet_address\" text DEFAULT '' NOT NULL,\n  \"id\" text DEFAULT 'default' NOT NULL,\n  \"low_balance_threshold\" float8 DEFAULT 100 NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"app_configuration\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"app_configuration\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"app_configuration\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.multiplier_configuration",
+    "label": "Create table \"multiplier_configuration\"",
+    "summary": "Creates table \"multiplier_configuration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "multiplier_configuration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"multiplier_configuration\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"multiplier_configuration\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"multiplier_configuration\"",
+        "sql": "CREATE TABLE \"public\".\"multiplier_configuration\" (\n  \"enabled\" bool DEFAULT true NOT NULL,\n  \"id\" text NOT NULL,\n  \"multiplier\" float8 NOT NULL,\n  \"multiplier_type\" \"MultiplierType\" NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"value\" character varying(64) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"multiplier_configuration\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"multiplier_configuration\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.transactions",
+    "label": "Create table \"transactions\"",
+    "summary": "Creates table \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"transactions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"transactions\"",
+        "sql": "CREATE TABLE \"public\".\"transactions\" (\n  \"amount\" float8 NOT NULL,\n  \"date\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dca_type\" \"DCAType\" NOT NULL,\n  \"id\" text NOT NULL,\n  \"price\" float8 NOT NULL,\n  \"reason\" character varying(256) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"transactions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"transactions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"transactions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.multiplier_configuration.multiplier_configuration_multiplier_type_idx",
+    "label": "Create index \"multiplier_configuration_multiplier_type_idx\" on \"multiplier_configuration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "multiplier_configuration_multiplier_type_idx",
+        "table": "multiplier_configuration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"multiplier_configuration_multiplier_type_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_multiplier_type_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"multiplier_configuration_multiplier_type_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"multiplier_configuration_multiplier_type_idx\"",
+        "sql": "CREATE INDEX \"multiplier_configuration_multiplier_type_idx\" ON \"public\".\"multiplier_configuration\" (\"multiplier_type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"multiplier_configuration_multiplier_type_idx\" exists on \"multiplier_configuration\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_multiplier_type_idx\"",
+          "i",
+          "I",
+          "\"public\".\"multiplier_configuration\"",
+          "btree",
+          "[\"multiplier_type\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.multiplier_configuration.multiplier_configuration_multiplier_type_key",
+    "label": "Create index \"multiplier_configuration_multiplier_type_key\" on \"multiplier_configuration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "multiplier_configuration_multiplier_type_key",
+        "table": "multiplier_configuration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"multiplier_configuration_multiplier_type_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_multiplier_type_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"multiplier_configuration_multiplier_type_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"multiplier_configuration_multiplier_type_key\"",
+        "sql": "CREATE UNIQUE INDEX \"multiplier_configuration_multiplier_type_key\" ON \"public\".\"multiplier_configuration\" (\"multiplier_type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"multiplier_configuration_multiplier_type_key\" exists on \"multiplier_configuration\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_multiplier_type_key\"",
+          "i",
+          "I",
+          "\"public\".\"multiplier_configuration\"",
+          "btree",
+          "[\"multiplier_type\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.multiplier_configuration.multiplier_configuration_updated_at_idx",
+    "label": "Create index \"multiplier_configuration_updated_at_idx\" on \"multiplier_configuration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "multiplier_configuration_updated_at_idx",
+        "table": "multiplier_configuration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"multiplier_configuration_updated_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_updated_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"multiplier_configuration_updated_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"multiplier_configuration_updated_at_idx\"",
+        "sql": "CREATE INDEX \"multiplier_configuration_updated_at_idx\" ON \"public\".\"multiplier_configuration\" (\"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"multiplier_configuration_updated_at_idx\" exists on \"multiplier_configuration\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"multiplier_configuration_updated_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"multiplier_configuration\"",
+          "btree",
+          "[\"updated_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_date_idx",
+    "label": "Create index \"transactions_date_idx\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_date_idx",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_date_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_date_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"transactions_date_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_date_idx\"",
+        "sql": "CREATE INDEX \"transactions_date_idx\" ON \"public\".\"transactions\" (\"date\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_date_idx\" exists on \"transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_date_idx\"",
+          "i",
+          "I",
+          "\"public\".\"transactions\"",
+          "btree",
+          "[\"date\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_dca_type_idx",
+    "label": "Create index \"transactions_dca_type_idx\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_dca_type_idx",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_dca_type_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_dca_type_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"transactions_dca_type_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_dca_type_idx\"",
+        "sql": "CREATE INDEX \"transactions_dca_type_idx\" ON \"public\".\"transactions\" (\"dca_type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_dca_type_idx\" exists on \"transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_dca_type_idx\"",
+          "i",
+          "I",
+          "\"public\".\"transactions\"",
+          "btree",
+          "[\"dca_type\"]",
+          "[0]"
+        ]
+      }
+    ]
+  }
+]

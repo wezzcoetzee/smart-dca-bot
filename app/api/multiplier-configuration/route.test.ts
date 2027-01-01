@@ -1,14 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, mock } from "bun:test";
 import { NextRequest } from "next/server";
-import { MultiplierType } from "@/generated/prisma/enums";
-
-interface OrderByParam {
-  type?: string;
-}
-
-interface FindManyParams {
-  orderBy: OrderByParam;
-}
+import { MultiplierType } from "@/lib/enums";
 
 interface MultiplierConfigData {
   type: MultiplierType;
@@ -18,9 +10,51 @@ interface MultiplierConfigData {
 }
 
 interface UpsertParams {
-  where: { type: MultiplierType };
+  conflictOn?: string[];
   create: MultiplierConfigData;
   update: Partial<MultiplierConfigData>;
+}
+
+function createMultiplierDbMock(options: {
+  allResult?: unknown[] | Error;
+  upsertImpl?: (params: UpsertParams) => Promise<unknown>;
+  onOrderBy?: (direction: "asc" | "desc") => void;
+}) {
+  const collection = {
+    orderBy: mock((fn: (m: { type: { asc: () => unknown; desc: () => unknown } }) => unknown) => {
+      fn({
+        type: {
+          asc: () => {
+            options.onOrderBy?.("asc");
+            return {};
+          },
+          desc: () => {
+            options.onOrderBy?.("desc");
+            return {};
+          },
+        },
+      });
+      return collection;
+    }),
+    all: mock(() =>
+      options.allResult instanceof Error
+        ? Promise.reject(options.allResult)
+        : Promise.resolve(options.allResult ?? [])
+    ),
+    upsert: mock((params: UpsertParams) =>
+      options.upsertImpl ? options.upsertImpl(params) : Promise.resolve({})
+    ),
+  };
+
+  return {
+    default: {
+      orm: {
+        public: {
+          MultiplierConfiguration: collection,
+        },
+      },
+    },
+  };
 }
 
 describe("api/multiplier-configuration/route", () => {
@@ -36,14 +70,14 @@ describe("api/multiplier-configuration/route", () => {
     test("returns all multiplier configurations", async () => {
       const mockConfigs = [
         {
-          id: 1,
+          id: "1",
           type: MultiplierType.LTH_REALIZED_PRICE,
           value: "60000",
           multiplier: 2,
           enabled: true,
         },
         {
-          id: 2,
+          id: "2",
           type: MultiplierType.MOVING_AVERAGE,
           value: "200",
           multiplier: 1.5,
@@ -51,13 +85,7 @@ describe("api/multiplier-configuration/route", () => {
         },
       ];
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve(mockConfigs)),
-          },
-        },
-      }));
+      mock.module("@/lib/db", () => createMultiplierDbMock({ allResult: mockConfigs }));
 
       const { GET } = await import("./route");
       const response = await GET();
@@ -69,33 +97,25 @@ describe("api/multiplier-configuration/route", () => {
     });
 
     test("orders results by type ascending", async () => {
-      let orderByParam = null as OrderByParam | null;
+      let orderByDirection = null as "asc" | "desc" | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            findMany: mock((params: FindManyParams) => {
-              orderByParam = params.orderBy;
-              return Promise.resolve([]);
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          allResult: [],
+          onOrderBy: (dir) => {
+            orderByDirection = dir;
           },
-        },
-      }));
+        })
+      );
 
       const { GET } = await import("./route");
       await GET();
 
-      expect(orderByParam).toEqual({ type: "asc" });
+      expect(orderByDirection).toBe("asc");
     });
 
     test("returns empty array when no configs exist", async () => {
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.resolve([])),
-          },
-        },
-      }));
+      mock.module("@/lib/db", () => createMultiplierDbMock({ allResult: [] }));
 
       const { GET } = await import("./route");
       const response = await GET();
@@ -106,13 +126,9 @@ describe("api/multiplier-configuration/route", () => {
     });
 
     test("returns 500 on database error", async () => {
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            findMany: mock(() => Promise.reject(new Error("Database error"))),
-          },
-        },
-      }));
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({ allResult: new Error("Database error") })
+      );
 
       const { GET } = await import("./route");
       const response = await GET();
@@ -126,20 +142,16 @@ describe("api/multiplier-configuration/route", () => {
   describe("PATCH", () => {
     test("updates existing configuration", async () => {
       const updatedConfig = {
-        id: 1,
+        id: "1",
         type: MultiplierType.LTH_REALIZED_PRICE,
         value: "65000",
         multiplier: 2.5,
         enabled: true,
       };
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock(() => Promise.resolve(updatedConfig)),
-          },
-        },
-      }));
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({ upsertImpl: () => Promise.resolve(updatedConfig) })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -161,22 +173,20 @@ describe("api/multiplier-configuration/route", () => {
     test("creates new configuration when not exists", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({
-                id: 1,
-                type: MultiplierType.LTH_BUYING,
-                value: "true",
-                multiplier: 1.5,
-                enabled: true,
-              });
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({
+              id: "1",
+              type: MultiplierType.LTH_BUYING,
+              value: "true",
+              multiplier: 1.5,
+              enabled: true,
+            });
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -278,16 +288,14 @@ describe("api/multiplier-configuration/route", () => {
     test("updates enabled field when provided", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({});
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({});
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -307,16 +315,14 @@ describe("api/multiplier-configuration/route", () => {
     test("does not update enabled field when not provided", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({});
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({});
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -335,16 +341,14 @@ describe("api/multiplier-configuration/route", () => {
     test("sets enabled to true by default on create", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({});
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({});
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -363,16 +367,14 @@ describe("api/multiplier-configuration/route", () => {
     test("respects enabled=false on create", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({});
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({});
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -392,16 +394,14 @@ describe("api/multiplier-configuration/route", () => {
     test("uses type as unique identifier", async () => {
       let upsertParams = null as UpsertParams | null;
 
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock((params: UpsertParams) => {
-              upsertParams = params;
-              return Promise.resolve({});
-            }),
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: (params) => {
+            upsertParams = params;
+            return Promise.resolve({});
           },
-        },
-      }));
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {
@@ -414,17 +414,16 @@ describe("api/multiplier-configuration/route", () => {
       });
       await PATCH(request);
 
-      expect(upsertParams!.where.type).toBe(MultiplierType.MOVING_AVERAGE);
+      expect(upsertParams!.conflictOn).toEqual(["type"]);
+      expect(upsertParams!.create.type).toBe(MultiplierType.MOVING_AVERAGE);
     });
 
     test("returns 500 on database error", async () => {
-      mock.module("@/lib/db", () => ({
-        default: {
-          multiplierConfiguration: {
-            upsert: mock(() => Promise.reject(new Error("Database error"))),
-          },
-        },
-      }));
+      mock.module("@/lib/db", () =>
+        createMultiplierDbMock({
+          upsertImpl: () => Promise.reject(new Error("Database error")),
+        })
+      );
 
       const { PATCH } = await import("./route");
       const request = new NextRequest("http://localhost:3001/api/multiplier-configuration", {

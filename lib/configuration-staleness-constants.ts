@@ -1,4 +1,4 @@
-import { MultiplierType } from "@/generated/prisma/enums";
+import { MultiplierType } from "@/lib/enums";
 
 export const MULTIPLIER_TYPE_LABELS: Record<MultiplierType, string> = {
   MOVING_AVERAGE: "Moving Average",

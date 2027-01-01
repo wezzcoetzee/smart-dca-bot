@@ -1,4 +1,4 @@
-import prisma from "./db";
+import db from "./db";
 
 const DEFAULT_CONFIG_ID = "default" as const;
 
@@ -26,19 +26,19 @@ export interface AppConfig {
 }
 
 export async function getAppConfig(): Promise<AppConfig> {
-  const config = await prisma.appConfiguration.findUniqueOrThrow({
-    where: { id: DEFAULT_CONFIG_ID },
+  const config = await db.orm.public.AppConfiguration.firstOrThrow({
+    id: DEFAULT_CONFIG_ID,
   });
   return config;
 }
 
 export async function updateAppConfig(config: Partial<AppConfig>): Promise<void> {
-  await prisma.appConfiguration.upsert({
-    where: { id: DEFAULT_CONFIG_ID },
+  const updateData = buildUpdateData(config);
+  await db.orm.public.AppConfiguration.upsert({
     create: {
       id: DEFAULT_CONFIG_ID,
-      ...config,
+      ...updateData,
     },
-    update: buildUpdateData(config),
+    update: updateData,
   });
 }

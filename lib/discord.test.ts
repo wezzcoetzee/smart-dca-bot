@@ -2,7 +2,7 @@ import { describe, test, expect, mock } from "bun:test";
 
 mock.module("./db", () => ({
   default: {},
-  prisma: {},
+  db: {},
 }));
 
 describe("discord", () => {

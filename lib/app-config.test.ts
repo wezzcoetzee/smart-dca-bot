@@ -1,7 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, mock } from "bun:test";
 
 interface UpsertParams {
-  where: { id: string };
   create: Record<string, unknown>;
   update: Record<string, unknown>;
 }
@@ -16,17 +15,24 @@ const DB_CONFIG = {
   discordEnabled: true,
   configWarningWeeks: 2,
   configDangerWeeks: 4,
+  hyperliquidPrivateKey: "",
+  hyperliquidWalletAddress: "",
+  hyperliquidKeyCreatedDate: null,
   updatedAt: new Date(),
 };
 
-const mockFindUniqueOrThrow = mock(() => Promise.resolve(DB_CONFIG));
+const mockFirstOrThrow = mock(() => Promise.resolve(DB_CONFIG));
 const mockUpsert = mock<(params: UpsertParams) => Promise<object>>(() => Promise.resolve({}));
 
 mock.module("./db", () => ({
   default: {
-    appConfiguration: {
-      findUniqueOrThrow: mockFindUniqueOrThrow,
-      upsert: mockUpsert,
+    orm: {
+      public: {
+        AppConfiguration: {
+          firstOrThrow: mockFirstOrThrow,
+          upsert: mockUpsert,
+        },
+      },
     },
   },
 }));
@@ -35,19 +41,19 @@ const { getAppConfig, updateAppConfig } = await import("./app-config");
 
 describe("app-config", () => {
   beforeEach(() => {
-    mockFindUniqueOrThrow.mockReset();
+    mockFirstOrThrow.mockReset();
     mockUpsert.mockReset();
   });
 
   afterEach(() => {
-    mockFindUniqueOrThrow.mockReset();
+    mockFirstOrThrow.mockReset();
     mockUpsert.mockReset();
   });
 
   describe("getAppConfig", () => {
     test("returns config from database", async () => {
       // #given
-      mockFindUniqueOrThrow.mockResolvedValueOnce(DB_CONFIG);
+      mockFirstOrThrow.mockResolvedValueOnce(DB_CONFIG);
 
       // #when
       const config = await getAppConfig();
@@ -60,7 +66,7 @@ describe("app-config", () => {
 
     test("throws when no config row exists", async () => {
       // #given
-      mockFindUniqueOrThrow.mockRejectedValueOnce(new Error("No AppConfiguration found"));
+      mockFirstOrThrow.mockRejectedValueOnce(new Error("No AppConfiguration found"));
 
       // #when / #then
       expect(getAppConfig()).rejects.toThrow("No AppConfiguration found");
@@ -83,7 +89,7 @@ describe("app-config", () => {
       });
 
       // #then
-      expect(capturedData!.where.id).toBe("default");
+      expect(capturedData!.create.id).toBe("default");
       expect(capturedData!.create.baseAmountToPurchase).toBe(20);
       expect(capturedData!.create.lowBalanceThreshold).toBe(150);
     });
